@@ -1,7 +1,7 @@
 # Golden decode records: the decoded output every fixture must keep producing.
 #
-# Regenerate with `go test ./pcx/ -update`. A diff here means decoded output changed:
-# judge it by eye with `go test ./pcx/ -save` before committing. See golden-pcx.txt for
+# Regenerate with `go test . -update`. A diff here means decoded output changed:
+# judge it by eye with `go test . -save` before committing. See golden-pcx.txt for
 # how the values were verified in the first place.
 #
 # name  type  bounds  stride  palette(count/hash)  pixels(hash)

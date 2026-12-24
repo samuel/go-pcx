@@ -3,13 +3,13 @@ PCX Encoder/Decoder Package for Go
 
 This package implements a PCX image decoder and encoder for Go.
 
-Documentation: https://pkg.go.dev/github.com/samuel/go-pcx/pcx
+Documentation: https://pkg.go.dev/samuelks.com/pcx
 
 Installation
 ------------
 
 ```sh
-go get github.com/samuel/go-pcx/pcx
+go get samuelks.com/pcx
 ```
 
 Usage
@@ -22,7 +22,7 @@ to read PCX files alongside other formats can import it for its side effects alo
 import (
 	"image"
 
-	_ "github.com/samuel/go-pcx/pcx"
+	_ "samuelks.com/pcx"
 )
 
 func load(r io.Reader) (image.Image, error) {
@@ -40,7 +40,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/samuel/go-pcx/pcx"
+	"samuelks.com/pcx"
 )
 
 func main() {

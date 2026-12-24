@@ -1,3 +1,3 @@
-module github.com/samuel/go-pcx
+module samuelks.com/pcx
 
-go 1.22
+go 1.26

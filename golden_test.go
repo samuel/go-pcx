@@ -17,8 +17,8 @@ const goldenPath = "testdata/golden.txt"
 
 const goldenHeader = `# Golden decode records: the decoded output every fixture must keep producing.
 #
-# Regenerate with ` + "`go test ./pcx/ -update`" + `. A diff here means decoded output changed:
-# judge it by eye with ` + "`go test ./pcx/ -save`" + ` before committing. See golden-pcx.txt for
+# Regenerate with ` + "`go test . -update`" + `. A diff here means decoded output changed:
+# judge it by eye with ` + "`go test . -save`" + ` before committing. See golden-pcx.txt for
 # how the values were verified in the first place.
 #
 # name  type  bounds  stride  palette(count/hash)  pixels(hash)
@@ -99,7 +99,7 @@ func loadGolden(t *testing.T) map[string]goldenRecord {
 	t.Helper()
 	b, err := os.ReadFile(goldenPath)
 	if err != nil {
-		t.Fatalf("%s (run `go test ./pcx/ -update` to create it): %s", goldenPath, err)
+		t.Fatalf("%s (run `go test . -update` to create it): %s", goldenPath, err)
 	}
 	records := make(map[string]goldenRecord)
 	for i, line := range strings.Split(string(b), "\n") {
@@ -167,13 +167,13 @@ func TestDecodeGolden(t *testing.T) {
 			exp, ok := want[name]
 			if !ok {
 				t.Fatalf("no golden record; a new fixture must say which decode path it "+
-					"covers, then `go test ./pcx/ -update` to add:\n  %s", got)
+					"covers, then `go test . -update` to add:\n  %s", got)
 			}
 			delete(want, name)
 			for i, f := range got.fields() {
 				if e := exp.fields()[i]; f.value != e.value {
 					t.Errorf("%s changed: got %s, want %s\n  got:  %s\n  want: %s\n"+
-						"Inspect with `go test ./pcx/ -save` before regenerating.",
+						"Inspect with `go test . -save` before regenerating.",
 						f.label, f.value, e.value, got, exp)
 				}
 			}

@@ -1,0 +1,90 @@
+How golden.txt was verified
+
+golden.txt is a change detector: it fails when decoded output moves. That is only worth
+anything if the values it froze were right to begin with, so before the first commit every
+fixture's decode was compared pixel for pixel against ImageMagick 7.1.2 (`magick f.pcx png:-`,
+then comparing At(x,y).RGBA() over the whole image). ffmpeg 8.1.2 was used as a second opinion
+where the two disagreed.
+
+Agrees with ImageMagick, pixel for pixel -- 14 of 22:
+
+  16c, ap294a, ap296a, gray8, lena3, lena6, lena7, lena8, quake00, rgb-oddwidth, rgba8,
+  ttt, v5-rgb, vball
+
+  Worth noting that ap294a and ap296a are in that list. They are the out-of-spec pair
+  (version 3, paletteInfo 49, and ap296a has an odd BytesPerLine of 11), so this confirms
+  that tolerating the odd scanline length produces the same pixels a mainstream decoder
+  produces, rather than merely not erroring.
+
+Expected to disagree -- the four CGA files: cga_fsd, cga_rgbi, cga_tst1, cga_pb3
+
+  ImageMagick and ffmpeg implement no CGA palette reconstruction: they read the 48-byte
+  colormap literally. On cga_fsd that shows up as ImageMagick rendering pure magenta
+  (255,0,255) where the CGA palette has light magenta (255,85,255) -- i.e. it is reading the
+  raw colormap bytes instead of the CGA table. A mismatch here is evidence for this decoder,
+  not against it. See cga-pcx.txt: these four rest on Jim Leonard's PC Paintbrush 4.0 on real
+  CGA hardware, on each file rendering a description of its own palette, and on cga_tst1's
+  bottom-box text being invisible.
+
+Disagrees with ImageMagick, and ImageMagick is wrong -- cga_bw, new-3, v0-paletted
+
+  All three are 1bpp monochrome and ImageMagick renders them inverted. Investigated rather
+  than assumed, because "our mono polarity is backwards" would have been a real bug:
+
+    - new-3's own header colormap is 000000 ffffff, i.e. index 0 = black, index 1 = white,
+      which is exactly what this decoder hardcodes for 1bpp. ImageMagick inverts it anyway,
+      contradicting the file's own colormap.
+    - lena9.pcx (a mono dithered photograph, retired from this directory in the prune, still
+      in git history) decodes to a correctly-toned Lena under this decoder, and ImageMagick
+      renders it with the SAME polarity. So ImageMagick's 1-bit path is not self-consistent
+      across files and cannot arbitrate.
+    - test_06.pcx (also retired) is a Paintbrush drawing: black-outlined, 50%-dithered shapes
+      on a white canvas under this decoder. Inverted it would be white outlines on black,
+      which is not what a paint program's white canvas produces.
+    - ffmpeg agrees with this decoder on cga_bw.
+
+  cga_bw deserves a specific note because its own text reads "the background is always
+  black", which looks at first like it condemns this decoder's white field. It does not: in
+  CGA 640x200 mode 6 color 0 is the fixed black and color 1 is the (white) foreground, so
+  the sentence describes the mode's palette. Jim Leonard drew on Paintbrush's white canvas --
+  a field of color 1 -- and typed the text in color 0. Majority index in the file is 1.
+
+  v0-paletted has an all-zero colormap, so nothing can be inferred from it; the hardcoded
+  black/white is the only usable choice, since reading it literally would give an entirely
+  black image.
+
+Could not be checked externally -- gray8_nopal
+
+  ImageMagick refuses the file outright ("unexpected end-of-file", pcx.c/ReadPCXImage): it
+  requires the trailing 768-byte palette for an 8bpp image and does not honour paletteInfo=2.
+  That is the whole reason this fixture exists. Its pixels are already asserted against
+  gray8.png by TestDecodeGrayscale, which is independent ground truth from ffmpeg. See
+  gray-pcx.txt.
+
+Cross-checks visible inside golden.txt itself
+
+These are load-bearing; if a change to the decoder breaks one of them, two lines move at once
+and the pairing is the clue:
+
+  gray8 and gray8_nopal share a pixel hash -- the same grayscale image in both of the two
+  forms an 8bpp grayscale file takes, so the identity-mapped palette and the *image.Gray
+  path must agree byte for byte.
+
+  cga_fsd and cga_pb3 share a pixel hash and differ only in palette hash -- exactly how
+  cga_pb3 was constructed (same pixel data, colormap rewritten to the Paintbrush 3.0 form).
+
+  lena7 and lena8 share both hashes: the same 4-color image stored as 1bpp/2-planes and as
+  2bpp/1-plane. The planar decoder and the packed decoder therefore agree on it.
+
+Regenerating
+
+  go test . -update      rewrite golden.txt from current output
+  go test . -save        write PNGs to testout/ to judge a diff by eye
+
+Never regenerate to make a red test green. A diff here means decoded output changed; the
+change has to be explained first. The suite has no other guard on pixel content for most of
+these fixtures -- TestDecoder only asserts that decoding does not error, and TestEncoder's
+round trip is self-consistent, so it stays green when the decoder and encoder are wrong in
+the same direction. That was confirmed by experiment: forcing the CGA 3.0 palette index to 0,
+and separately dropping one bit from every truecolor sample, both leave TestDecoder and
+TestEncoder passing while TestDecodeGolden fails.
