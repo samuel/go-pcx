@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"samuelks.com/pcx"
@@ -39,7 +38,7 @@ func file(offsets []uint32, data ...[]byte) []byte {
 func TestDecode(t *testing.T) {
 	a, b := page(t, 10), page(t, 20)
 	size := func(b []byte) uint32 { return uint32(len(b)) } //nolint:gosec // G115: the pages are small.
-	full := make([]uint32, maxPages+1)
+	full := make([]uint32, MaxPages+1)
 	full[0] = 4100
 	for name, tc := range map[string]struct {
 		file  []byte
@@ -120,6 +119,16 @@ func FuzzDecode(f *testing.F) {
 	f.Add(file([]uint32{12, 0}, a))
 	f.Add(file([]uint32{16, 16 + 100, 0}, a, a))
 	f.Fuzz(func(t *testing.T, data []byte) {
+		r, readerErr := NewReader(bytes.NewReader(data), int64(len(data)))
+		if readerErr == nil {
+			for i := range r.NumPages() {
+				page := r.Page(i)
+				if page.Size() < 0 || page.Size() > int64(len(data)) {
+					t.Fatalf("page %d has size %d", i, page.Size())
+				}
+			}
+		}
+
 		cfg, err := DecodeConfig(bytes.NewReader(data))
 		if err == nil && int64(cfg.Width)*int64(cfg.Height) > 1<<20 {
 			return
@@ -133,6 +142,16 @@ func FuzzDecode(f *testing.F) {
 		}
 		if got := m.Bounds().Size(); got != image.Pt(cfg.Width, cfg.Height) {
 			t.Fatalf("size = %v, config = %v", got, cfg)
+		}
+		if readerErr != nil {
+			t.Fatalf("Decode succeeded, but NewReader failed: %v", readerErr)
+		}
+		first, err := pcx.Decode(r.Page(0))
+		if err != nil {
+			t.Fatalf("Decode succeeded, but the first page failed: %v", err)
+		}
+		if first.Bounds() != m.Bounds() {
+			t.Fatalf("bounds of the first page = %v, want %v", first.Bounds(), m.Bounds())
 		}
 	})
 }
@@ -150,9 +169,15 @@ func TestSamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := Decode(bytes.NewReader(b))
-		if err != nil || reflect.ValueOf(m).IsNil() {
+		r, err := NewReader(bytes.NewReader(b), int64(len(b)))
+		if err != nil {
 			t.Errorf("%s: %v", filepath.Base(name), err)
+			continue
+		}
+		for i := range r.NumPages() {
+			if _, err := pcx.Decode(r.Page(i)); err != nil {
+				t.Errorf("%s: page %d: %v", filepath.Base(name), i, err)
+			}
 		}
 	}
 }

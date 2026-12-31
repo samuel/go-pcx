@@ -93,9 +93,36 @@ Uncompressed (non-RLE) PCX files are not supported.
 DCX files
 ---------
 
-A DCX file has one or more PCX images, such as the pages of a fax. The package `samuelks.com/pcx/dcx` decodes the first
-page, and registers the format with `image.Decode`:
+A DCX file has up to 1023 PCX images, such as the pages of a fax. The package `samuelks.com/pcx/dcx` reads and writes them.
+Each page is a complete PCX file, so all functions of `pcx` work with it:
 
 ```go
-img, err := dcx.Decode(r)
+r, err := dcx.NewReader(file, size)
+if err != nil {
+	return err
+}
+for i := range r.NumPages() {
+	img, err := pcx.Decode(r.Page(i))
+	// ...
+}
 ```
+
+To write a file, add a page for each image:
+
+```go
+w := dcx.NewWriter(file)
+for _, img := range images {
+	page, err := w.Create()
+	if err != nil {
+		return err
+	}
+	if err := pcx.Encode(page, img); err != nil {
+		return err
+	}
+}
+return w.Close()
+```
+
+To copy a page without decoding it, use `io.Copy(page, r.Page(i))`.
+
+Importing the package registers the format with `image.Decode`, which returns the first page, like `dcx.Decode`.
