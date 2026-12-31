@@ -126,3 +126,8 @@ return w.Close()
 To copy a page without decoding it, use `io.Copy(page, r.Page(i))`.
 
 Importing the package registers the format with `image.Decode`, which returns the first page, like `dcx.Decode`.
+
+License
+-------
+
+MIT. See [LICENSE](LICENSE).
