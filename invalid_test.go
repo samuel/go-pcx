@@ -140,6 +140,34 @@ func TestDecodeMalformedHeader(t *testing.T) {
 	}
 }
 
+// A width that is one more than a line can hold is the number of columns instead of the last one.
+func TestDecodeWidthOffByOne(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	m := image.NewPaletted(image.Rect(0, 0, 16, 2), color.Palette{color.Black, color.White})
+	m.Pix[15] = 1
+	if err := Encode(&buf, m); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	put16(b, 8, 16)
+	img, err := Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := img.Bounds(); got != m.Rect {
+		t.Errorf("bounds = %v, want %v", got, m.Rect)
+	}
+	if got := img.At(15, 0); got != color.White {
+		t.Errorf("last pixel = %v, want white", got)
+	}
+
+	put16(b, 8, 17)
+	if _, err := Decode(bytes.NewReader(b)); err == nil {
+		t.Error("no error for a width that is two more")
+	}
+}
+
 // errCheck is what a malformed input is required to produce. It matches by kind
 // rather than by message, since the message text is not part of the contract, and it
 // is a predicate rather than a sentinel value so that neither the table nor this

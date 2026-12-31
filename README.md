@@ -89,3 +89,13 @@ Supported variants
 | 8 | 4 | `*image.NRGBA` (the fourth plane holds straight alpha) | — |
 
 Uncompressed (non-RLE) PCX files are not supported.
+
+DCX files
+---------
+
+A DCX file has one or more PCX images, such as the pages of a fax. The package `samuelks.com/pcx/dcx` decodes the first
+page, and registers the format with `image.Decode`:
+
+```go
+img, err := dcx.Decode(r)
+```

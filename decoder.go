@@ -255,6 +255,11 @@ func (d *decoder) readHeader() error {
 		return FormatError(fmt.Sprintf("invalid image dimensions %d x %d", d.bounds.Dx(), d.bounds.Dy()))
 	}
 
+	// Some fax programs store the width instead of the last column.
+	if d.bounds.Dx() > 1 && d.bytesPerLine*8 == (d.bounds.Dx()-1)*d.bpp {
+		d.bounds.Max.X--
+	}
+
 	if d.bytesPerScanline < (d.bounds.Dx()*d.bpp*d.nplanes+7)/8 {
 		return FormatError("corrupt image")
 	}

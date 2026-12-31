@@ -3,3 +3,6 @@
 *.prof
 /.idea/
 /testout/
+
+# Real files for local tests. They are not ours to publish.
+/dcx/testdata/samples/
